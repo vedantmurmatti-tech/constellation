@@ -1,0 +1,157 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Realtime Constellation</title>
+<style>
+  html,body { margin:0; height:100%; background:#030318; overflow:hidden; }
+  canvas { width:100%; height:100%; display:block; cursor:crosshair; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<script>
+// 🔥 Replace with your Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyD6MKx8Aaieitk4dbf4V4mGXhIfKxVTyeY",
+  authDomain: "constellation-96529.firebaseapp.com",
+  databaseURL: "https://constellation-96529-default-rtdb.firebaseio.com",
+  projectId: "constellation-96529",
+  storageBucket: "constellation-96529.appspot.com",
+  messagingSenderId: "1094135419744",
+  appId: "1:1094135419744:web:ff9ebb0e0f021fb9b58405",
+  measurementId: "G-WZ8JN1XL38"
+};
+
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Reference to our constellation list
+const starsRef = db.ref("stars");
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function resize(){
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  ctx.scale(dpr, dpr);
+}
+resize();
+window.addEventListener("resize", resize);
+
+// Local state
+const points = [];
+const connections = [];
+
+function rand(a,b){ return Math.random()*(b-a)+a; }
+
+// Listen for new stars from ANY device
+starsRef.on("child_added", snapshot => {
+  const star = snapshot.val();
+  addStar(star.x, star.y, star.id);
+});
+
+function addStar(x, y, id){
+  const now = performance.now()/1000;
+
+  const p = {
+    id,
+    x, y,
+    r: rand(2.4,4),
+    vx: rand(-0.02,0.02),
+    vy: rand(-0.02,0.02),
+    createdAt: now,
+    phase: rand(0,Math.PI*2)
+  };
+
+  let newIndex = points.length;
+  for (let i=0;i<points.length;i++){
+    connections.push({
+      a: i,
+      b: newIndex,
+      createdAt: now,
+      drawDuration: 0.4 + Math.random()*0.5,
+      lineAlpha: rand(0.6,1),
+      sway: rand(5,20),
+      phase: rand(0,Math.PI*2)
+    });
+  }
+
+  points.push(p);
+}
+
+// When YOU click → write a star to firebase
+canvas.addEventListener("pointerdown", e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  const id = Date.now() + Math.random();
+  starsRef.push({ id, x, y });
+});
+
+// Draw loop
+function draw(t){
+  const time = t/1000;
+  ctx.fillStyle="#030318";
+  ctx.fillRect(0,0,innerWidth,innerHeight);
+
+  // Draw connections
+  for (const C of connections){
+    const A = points[C.a];
+    const B = points[C.b];
+    if (!A || !B) continue;
+
+    A.x += A.vx; A.y += A.vy;
+    B.x += B.vx; B.y += B.vy;
+
+    const mx = (A.x+B.x)/2 + Math.sin(C.phase+time*0.6)*C.sway;
+    const my = (A.y+B.y)/2 + Math.cos(C.phase+time*0.6)*C.sway;
+
+    const prog = Math.min(1, (time - C.createdAt) / C.drawDuration);
+
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `rgba(180,220,255,${0.8*prog})`;
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "rgba(150,200,255,0.8)";
+    ctx.setLineDash([2000*prog,2000]);
+
+    ctx.beginPath();
+    ctx.moveTo(A.x,A.y);
+    ctx.quadraticCurveTo(mx,my,B.x,B.y);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Draw points
+  for (const P of points){
+    const pulse = 1 + 0.2*Math.sin(P.phase + time*2.2);
+
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "rgba(255,235,200,0.8)";
+    ctx.fillStyle = "rgba(255,245,220,1)";
+    ctx.beginPath();
+    ctx.arc(P.x,P.y,P.r*pulse,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
