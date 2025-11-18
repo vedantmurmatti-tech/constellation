@@ -59,21 +59,14 @@ starsRef.on("child_added", snapshot => {
   addStar(star.x, star.y, star.id);
 });
 
-// Press "R" to reset the sky back to blank
 document.addEventListener("keydown", (e) => {
   if (e.key === "r" || e.key === "R") {
-
-    // 1. Clear stars for EVERYONE (global blank)
     starsRef.remove()
     .then(() => {
-      // 2. Clear stars locally
       points.length = 0;
       connections.length = 0;
-
-      // 3. Redraw instantly (blank canvas)
       ctx.clearRect(0, 0, innerWidth, innerHeight);
-    })
-    .catch(err => console.error("Error clearing:", err));
+    });
   }
 });
 
@@ -107,15 +100,6 @@ function addStar(x, y, id){
   points.push(p);
 }
 
-// When YOU click → write a star to firebase
-canvas.addEventListener("pointerdown", e => {
-  const rect = canvas.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
-
-  const id = Date.now() + Math.random();
-  starsRef.push({ id, x, y });
-});
 
 // Draw loop
 function draw(t){
